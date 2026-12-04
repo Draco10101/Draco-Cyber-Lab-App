@@ -6,6 +6,13 @@ export type ProjectPlatform =
   | 'Android / Termux (Mobicel P12)'
   | 'Web / Cross-Platform';
 
+export interface ProjectMilestone {
+  id: string;
+  title: string;
+  targetDate: string;
+  completed: boolean;
+}
+
 export interface SoftwareProject {
   id: string;
   name: string;
@@ -17,6 +24,9 @@ export interface SoftwareProject {
   summary: string;
   documentation: string;
   updatedAt: string;
+  deadline?: string;
+  progress?: number;
+  milestones?: ProjectMilestone[];
 }
 
 export type SkillCategory =

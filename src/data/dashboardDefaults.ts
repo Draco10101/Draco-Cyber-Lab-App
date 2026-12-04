@@ -14,6 +14,28 @@ export const DEFAULT_PROJECTS: SoftwareProject[] = [
     documentation:
       '## Public Footprint\n- Published Site: https://draco10101.github.io/Draco-Website/\n- Redirect Domain: https://widahitdigital.ing.ng\n- Repository: https://github.com/juanclauded1998100210/Draco10101-CyberLab\n\n## Design & Privacy Rules\n- Use the DRACO10101 logo emblem rather than a personal photo.\n- Exclude personal name and location from public-facing materials.\n- Keep assets lightweight so pages load reliably on Chrome, Firefox, and Mobicel P12.',
     updatedAt: '2026-11-28',
+    deadline: '2026-12-10',
+    progress: 82,
+    milestones: [
+      {
+        id: 'ms-draco-1',
+        title: 'Emblem branding & privacy audit',
+        targetDate: '2026-11-20',
+        completed: true,
+      },
+      {
+        id: 'ms-draco-2',
+        title: 'Offline dashboard & charts release',
+        targetDate: '2026-11-28',
+        completed: true,
+      },
+      {
+        id: 'ms-draco-3',
+        title: 'GitHub Pages static mirror verification',
+        targetDate: '2026-12-10',
+        completed: false,
+      },
+    ],
   },
   {
     id: 'prj-tecra-toolkit',
@@ -28,6 +50,28 @@ export const DEFAULT_PROJECTS: SoftwareProject[] = [
     documentation:
       '## Target Hardware\n- Toshiba Tecra A9 · Core2 Duo T7500 · 2 GB RAM · 320 GB HDD\n- OS: Windows 8.1 Enterprise N 32-bit (Chrome primary, Firefox secondary)\n- Rescue ISO: antiX 26.1 x64 ISO on bootable media\n\n## Safety Workflow\n1. Export current service states before switching to Browsing, Coding, TikTok, or YouTube profiles.\n2. Run read-only disk and USB diagnostics first.\n3. Use Profile Restoration to revert back to the Normal baseline cleanly.',
     updatedAt: '2026-11-27',
+    deadline: '2026-12-05',
+    progress: 70,
+    milestones: [
+      {
+        id: 'ms-tecra-1',
+        title: 'Baseline service CSV snapshot script',
+        targetDate: '2026-11-22',
+        completed: true,
+      },
+      {
+        id: 'ms-tecra-2',
+        title: 'Browsing, Coding & Media profiles tested',
+        targetDate: '2026-11-27',
+        completed: true,
+      },
+      {
+        id: 'ms-tecra-3',
+        title: 'Read-only USB & SMART bundle finalized',
+        targetDate: '2026-12-05',
+        completed: false,
+      },
+    ],
   },
   {
     id: 'prj-termux-shizuku',
@@ -42,6 +86,28 @@ export const DEFAULT_PROJECTS: SoftwareProject[] = [
     documentation:
       '## Target Device\n- Mobicel P12 · Android 14 · 32-bit ARM · 32 GB internal storage\n\n## Key Components\n- ~/Git/Shizuku-API & rish -c id verification\n- ~/llama.cpp serving Qwen2.5-0.5B-Instruct Q4_K_M at 127.0.0.1:8080\n- Alias: draco-qwen (context 512, 2 threads) to respect memory constraints\n- Shell rule: Never modify Zsh or Powerlevel10k configuration automatically.',
     updatedAt: '2026-11-26',
+    deadline: '2026-12-18',
+    progress: 58,
+    milestones: [
+      {
+        id: 'ms-termux-1',
+        title: 'Shizuku rish non-root verification',
+        targetDate: '2026-11-21',
+        completed: true,
+      },
+      {
+        id: 'ms-termux-2',
+        title: 'Qwen2.5-0.5B 2-thread tuning on ARM32',
+        targetDate: '2026-11-26',
+        completed: true,
+      },
+      {
+        id: 'ms-termux-3',
+        title: 'MacroDroid & Termux:API alert triggers',
+        targetDate: '2026-12-18',
+        completed: false,
+      },
+    ],
   },
   {
     id: 'prj-bianca-site',
@@ -56,6 +122,28 @@ export const DEFAULT_PROJECTS: SoftwareProject[] = [
     documentation:
       '## Visual Direction\n- Palette: Deep Navy canvas with refined Gold accents.\n- Instagram Reference: @bianca_ads_and_marketing\n- Focus: Clear service presentation, fast static HTML/CSS delivery, and mobile legibility.',
     updatedAt: '2026-11-22',
+    deadline: '2026-12-28',
+    progress: 40,
+    milestones: [
+      {
+        id: 'ms-bianca-1',
+        title: 'Navy & gold responsive grid layout',
+        targetDate: '2026-11-18',
+        completed: true,
+      },
+      {
+        id: 'ms-bianca-2',
+        title: 'Service catalog & inquiry copy review',
+        targetDate: '2026-12-14',
+        completed: false,
+      },
+      {
+        id: 'ms-bianca-3',
+        title: 'Static production bundle deployment',
+        targetDate: '2026-12-28',
+        completed: false,
+      },
+    ],
   },
 ];
 

@@ -20,6 +20,7 @@ import { ExperienceSection } from './components/ExperienceSection';
 import { ProjectsSection } from './components/ProjectsSection';
 import { ResilientImage } from './components/ResilientImage';
 import { BackupRestoreModal } from './components/dashboard/BackupRestoreModal';
+import { HeaderGlobalSearch } from './components/dashboard/HeaderGlobalSearch';
 import { NotesView } from './components/dashboard/NotesView';
 import {
   DashboardSection,
@@ -108,6 +109,12 @@ export default function App() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
+  const [globalSearchQuery, setGlobalSearchQuery] = useState('');
+  const [focusedItem, setFocusedItem] = useState<{
+    section: 'projects' | 'skills' | 'notes';
+    id: string;
+    nonce: number;
+  } | null>(null);
 
   const [projects, setProjects] = useState<SoftwareProject[]>(() =>
     loadFromStorage(STORAGE_KEYS.projects, DEFAULT_PROJECTS)
@@ -463,8 +470,8 @@ export default function App() {
       )}
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 h-16 bg-[#0B0F0D]/95 backdrop-blur-xs border-b border-[#233029] px-4 sm:px-8 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="sticky top-0 z-30 h-16 bg-[#0B0F0D]/95 backdrop-blur-xs border-b border-[#233029] px-4 sm:px-8 flex items-center justify-between gap-2.5 sm:gap-4">
+          <div className="flex items-center gap-2.5 min-w-0 shrink-0">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
@@ -476,18 +483,18 @@ export default function App() {
 
             <nav
               aria-label="Breadcrumb"
-              className="flex items-center gap-2 text-xs sm:text-sm text-[#9FB0A6] min-w-0 truncate"
+              className="hidden md:flex items-center gap-2 text-xs sm:text-sm text-[#9FB0A6] min-w-0 truncate"
             >
-              <span className="hidden sm:inline font-semibold text-emerald-400 whitespace-nowrap">
+              <span className="hidden xl:inline font-semibold text-emerald-400 whitespace-nowrap">
                 Draco10101 Cyber Lab
               </span>
-              <span className="hidden sm:inline text-[#6E8377]" aria-hidden="true">
+              <span className="hidden xl:inline text-[#6E8377]" aria-hidden="true">
                 /
               </span>
-              <span className="hidden md:inline whitespace-nowrap">
+              <span className="hidden xl:inline whitespace-nowrap">
                 {currentMeta.group}
               </span>
-              <span className="hidden md:inline text-[#6E8377]" aria-hidden="true">
+              <span className="hidden xl:inline text-[#6E8377]" aria-hidden="true">
                 /
               </span>
               <span className="font-semibold text-[#EEF4F0] truncate">
@@ -496,18 +503,52 @@ export default function App() {
             </nav>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <HeaderGlobalSearch
+            projects={projects}
+            skills={skills}
+            notes={notes}
+            query={globalSearchQuery}
+            onQueryChange={setGlobalSearchQuery}
+            onSelectProject={(id) => {
+              setFocusedItem({
+                section: 'projects',
+                id,
+                nonce: Date.now(),
+              });
+              navigateTo('projects');
+            }}
+            onSelectSkill={(id) => {
+              setFocusedItem({
+                section: 'skills',
+                id,
+                nonce: Date.now(),
+              });
+              navigateTo('skills');
+            }}
+            onSelectNote={(id) => {
+              setFocusedItem({
+                section: 'notes',
+                id,
+                nonce: Date.now(),
+              });
+              navigateTo('notes');
+            }}
+            onNavigateSection={(section) => navigateTo(section)}
+          />
+
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setBackupOpen(true)}
-              className="px-3.5 py-2 text-xs sm:text-sm font-medium text-[#EEF4F0] bg-[#121815] border border-[#233029] hover:border-emerald-500/40 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-medium text-[#EEF4F0] bg-[#121815] border border-[#233029] hover:border-emerald-500/40 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Backup & Export
+              <span className="hidden sm:inline">Backup & Export</span>
+              <span className="sm:hidden">Backup</span>
             </button>
             <button
               type="button"
               onClick={() => setContactOpen(true)}
-              className="px-3.5 py-2 text-xs sm:text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               Lab Links
             </button>
@@ -525,6 +566,51 @@ export default function App() {
               changeLogCount={changeLog.length}
               onNavigate={navigateTo}
               onOpenBackup={() => setBackupOpen(true)}
+              onOpenProject={(projectId) => {
+                setFocusedItem({
+                  section: 'projects',
+                  id: projectId,
+                  nonce: Date.now(),
+                });
+                navigateTo('projects');
+              }}
+              onToggleMilestone={(projectId, milestoneId) => {
+                const target = projects.find((p) => p.id === projectId);
+                if (!target) return;
+                const existing =
+                  target.milestones && target.milestones.length > 0
+                    ? target.milestones
+                    : [
+                        {
+                          id: `${target.id}-ms-default-1`,
+                          title: 'Initial local setup & baseline backup',
+                          targetDate:
+                            target.updatedAt ||
+                            new Date().toISOString().slice(0, 10),
+                          completed: target.status !== 'Paused',
+                        },
+                        {
+                          id: `${target.id}-ms-default-2`,
+                          title: 'Target deliverable verification',
+                          targetDate:
+                            target.deadline ||
+                            target.updatedAt ||
+                            new Date().toISOString().slice(0, 10),
+                          completed: target.status === 'Archived',
+                        },
+                      ];
+                const nextList = existing.map((ms) =>
+                  ms.id === milestoneId ? { ...ms, completed: !ms.completed } : ms
+                );
+                const doneCount = nextList.filter((ms) => ms.completed).length;
+                handleUpdateProject(projectId, {
+                  milestones: nextList,
+                  progress:
+                    nextList.length > 0
+                      ? Math.round((doneCount / nextList.length) * 100)
+                      : target.progress,
+                });
+              }}
             />
           )}
 
@@ -532,6 +618,14 @@ export default function App() {
             <ProjectsView
               projects={projects}
               activeMode={activeMode}
+              globalSearchQuery={globalSearchQuery}
+              onGlobalSearchChange={setGlobalSearchQuery}
+              focusedProjectId={
+                focusedItem?.section === 'projects' ? focusedItem.id : null
+              }
+              focusedNonce={
+                focusedItem?.section === 'projects' ? focusedItem.nonce : undefined
+              }
               onAddProject={handleAddProject}
               onUpdateProject={handleUpdateProject}
               onDeleteProject={handleDeleteProject}
@@ -541,6 +635,14 @@ export default function App() {
           {activeSection === 'skills' && (
             <SkillsView
               skills={skills}
+              globalSearchQuery={globalSearchQuery}
+              onGlobalSearchChange={setGlobalSearchQuery}
+              focusedSkillId={
+                focusedItem?.section === 'skills' ? focusedItem.id : null
+              }
+              focusedNonce={
+                focusedItem?.section === 'skills' ? focusedItem.nonce : undefined
+              }
               onAddSkill={handleAddSkill}
               onUpdateSkill={handleUpdateSkill}
               onDeleteSkill={handleDeleteSkill}
@@ -551,6 +653,14 @@ export default function App() {
             <NotesView
               notes={notes}
               activeMode={activeMode}
+              globalSearchQuery={globalSearchQuery}
+              onGlobalSearchChange={setGlobalSearchQuery}
+              focusedNoteId={
+                focusedItem?.section === 'notes' ? focusedItem.id : null
+              }
+              focusedNonce={
+                focusedItem?.section === 'notes' ? focusedItem.nonce : undefined
+              }
               onAddNote={handleAddNote}
               onUpdateNote={handleUpdateNote}
               onDeleteNote={handleDeleteNote}

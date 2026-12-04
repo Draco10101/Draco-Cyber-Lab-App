@@ -12,6 +12,7 @@ import {
 } from '../../types/dashboard';
 import { ResilientImage } from '../ResilientImage';
 import { ProjectStatisticsWidget } from './ProjectStatisticsWidget';
+import { ProjectTimelineWidget } from './ProjectTimelineWidget';
 
 export type DashboardSection =
   | 'overview'
@@ -35,6 +36,8 @@ interface OverviewViewProps {
   changeLogCount: number;
   onNavigate: (section: DashboardSection) => void;
   onOpenBackup: () => void;
+  onOpenProject?: (projectId: string) => void;
+  onToggleMilestone?: (projectId: string, milestoneId: string) => void;
 }
 
 const WORKING_MODES: WorkingMode[] = ['ENGINEER', 'RESEARCH', 'BUILDER', 'ADMIN'];
@@ -48,6 +51,8 @@ export function OverviewView({
   changeLogCount,
   onNavigate,
   onOpenBackup,
+  onOpenProject,
+  onToggleMilestone,
 }: OverviewViewProps) {
   const activeProjects = projects.filter((p) => p.status === 'Active');
   const dependableSkills = skills.filter((s) => s.stage === 'Dependable');
@@ -232,6 +237,13 @@ export function OverviewView({
         projects={projects}
         skills={skills}
         onNavigate={onNavigate}
+      />
+
+      <ProjectTimelineWidget
+        projects={projects}
+        onNavigate={onNavigate}
+        onOpenProject={onOpenProject}
+        onToggleMilestone={onToggleMilestone}
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

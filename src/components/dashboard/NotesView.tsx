@@ -1,10 +1,20 @@
-import { useState } from 'react';
-import { Download, Pin, Plus, Search, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Download, Pin, Plus, Search, Trash2, X } from 'lucide-react';
 import { LocalNote, NoteTopic, WorkingMode } from '../../types/dashboard';
+import {
+  countMatches,
+  extractMatchSnippet,
+  HighlightMatch,
+} from '../HighlightMatch';
+import { matchesNoteQuery } from './HeaderGlobalSearch';
 
 interface NotesViewProps {
   notes: LocalNote[];
   activeMode: WorkingMode;
+  globalSearchQuery?: string;
+  onGlobalSearchChange?: (query: string) => void;
+  focusedNoteId?: string | null;
+  focusedNonce?: number;
   onAddNote: (note: Omit<LocalNote, 'id' | 'updatedAt'>) => LocalNote;
   onUpdateNote: (id: string, patch: Partial<LocalNote>) => void;
   onDeleteNote: (id: string) => void;
@@ -21,16 +31,32 @@ const TOPICS: Array<'All' | NoteTopic> = [
 export function NotesView({
   notes,
   activeMode,
+  globalSearchQuery,
+  onGlobalSearchChange,
+  focusedNoteId,
+  focusedNonce,
   onAddNote,
   onUpdateNote,
   onDeleteNote,
 }: NotesViewProps) {
   const [topicFilter, setTopicFilter] = useState<'All' | NoteTopic>('All');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [localSearchQuery, setLocalSearchQuery] = useState('');
+  const searchQuery =
+    globalSearchQuery !== undefined ? globalSearchQuery : localSearchQuery;
+  const setSearchQuery = onGlobalSearchChange ?? setLocalSearchQuery;
+
   const [selectedId, setSelectedId] = useState<string | null>(
-    notes[0]?.id ?? null
+    focusedNoteId ?? notes[0]?.id ?? null
   );
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (focusedNoteId) {
+      setSelectedId(focusedNoteId);
+      setTopicFilter('All');
+      setConfirmDeleteId(null);
+    }
+  }, [focusedNoteId, focusedNonce]);
 
   const sortedNotes = [...notes].sort((a, b) => {
     if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
@@ -39,12 +65,7 @@ export function NotesView({
 
   const filtered = sortedNotes.filter((n) => {
     const matchesTopic = topicFilter === 'All' || n.topic === topicFilter;
-    const q = searchQuery.trim().toLowerCase();
-    const matchesSearch =
-      !q ||
-      n.title.toLowerCase().includes(q) ||
-      n.body.toLowerCase().includes(q);
-    return matchesTopic && matchesSearch;
+    return matchesTopic && matchesNoteQuery(n, searchQuery);
   });
 
   const activeNote =
@@ -124,8 +145,18 @@ export function NotesView({
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search notes..."
             aria-label="Search local notes"
-            className="w-full pl-9 pr-3 py-2 text-sm bg-[#121815] text-[#EEF4F0] border border-[#233029] rounded-lg focus:outline-none focus:border-emerald-500"
+            className="w-full pl-9 pr-8 py-2 text-sm bg-[#121815] text-[#EEF4F0] border border-[#233029] rounded-lg focus:outline-none focus:border-emerald-500"
           />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label="Clear note search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6E8377] hover:text-[#EEF4F0] cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -181,16 +212,27 @@ export function NotesView({
                     >
                       {note.pinned && <Pin className="w-3 h-3" aria-hidden="true" />}
                       <span>
-                        {note.topic} · {note.mode}
+                        <HighlightMatch text={note.topic} query={searchQuery} /> ·{' '}
+                        <HighlightMatch text={note.mode} query={searchQuery} />
                       </span>
                     </span>
                     <span className="font-mono tabular-nums">{note.updatedAt}</span>
                   </div>
                   <div className="text-sm font-semibold text-[#EEF4F0] mt-1 truncate">
-                    {note.title || 'Untitled Note'}
+                    <HighlightMatch
+                      text={note.title || 'Untitled Note'}
+                      query={searchQuery}
+                    />
                   </div>
                   <p className="text-xs text-[#9FB0A6] mt-1 line-clamp-2">
-                    {note.body || 'Empty note — click to start writing.'}
+                    <HighlightMatch
+                      text={
+                        note.body
+                          ? extractMatchSnippet(note.body, searchQuery, 120)
+                          : 'Empty note — click to start writing.'
+                      }
+                      query={searchQuery}
+                    />
                   </p>
                 </button>
               );
@@ -302,6 +344,39 @@ export function NotesView({
                 aria-label="Note title"
                 className="w-full text-xl font-bold text-[#EEF4F0] bg-transparent border-b border-[#233029] pb-2 focus:outline-none focus:border-emerald-500"
               />
+
+              {searchQuery.trim() &&
+                countMatches(
+                  `${activeNote.title} ${activeNote.topic} ${activeNote.body}`,
+                  searchQuery
+                ) > 0 && (
+                  <div className="bg-[#0B0F0D] border border-emerald-500/30 rounded-lg px-3.5 py-2.5 text-xs space-y-1">
+                    <div className="flex items-center justify-between text-emerald-400 font-medium tabular-nums">
+                      <span>
+                        {countMatches(
+                          `${activeNote.title} ${activeNote.topic} ${activeNote.body}`,
+                          searchQuery
+                        )}{' '}
+                        matching occurrence(s) in this note
+                      </span>
+                      <span className="text-[#6E8377] font-mono">
+                        "{searchQuery.trim()}"
+                      </span>
+                    </div>
+                    {countMatches(activeNote.body, searchQuery) > 0 && (
+                      <p className="text-[#D1DCD5] font-mono leading-relaxed">
+                        <HighlightMatch
+                          text={extractMatchSnippet(
+                            activeNote.body,
+                            searchQuery,
+                            180
+                          )}
+                          query={searchQuery}
+                        />
+                      </p>
+                    )}
+                  </div>
+                )}
 
               <textarea
                 rows={13}

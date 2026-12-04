@@ -1,15 +1,33 @@
-import { useState } from 'react';
-import { Download, Edit3, FolderOpen, Plus, Search, Trash2, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import {
+  CalendarClock,
+  CheckCircle2,
+  Circle,
+  Download,
+  Edit3,
+  FolderOpen,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
+import {
+  ProjectMilestone,
   ProjectPlatform,
   ProjectStatus,
   SoftwareProject,
   WorkingMode,
 } from '../../types/dashboard';
+import { HighlightMatch } from '../HighlightMatch';
+import { matchesProjectQuery } from './HeaderGlobalSearch';
 
 interface ProjectsViewProps {
   projects: SoftwareProject[];
   activeMode: WorkingMode;
+  globalSearchQuery?: string;
+  onGlobalSearchChange?: (query: string) => void;
+  focusedProjectId?: string | null;
+  focusedNonce?: number;
   onAddProject: (
     project: Omit<SoftwareProject, 'id' | 'updatedAt'>
   ) => SoftwareProject;
@@ -27,18 +45,35 @@ const STATUS_FILTERS: Array<'All' | ProjectStatus> = [
 export function ProjectsView({
   projects,
   activeMode,
+  globalSearchQuery,
+  onGlobalSearchChange,
+  focusedProjectId,
+  focusedNonce,
   onAddProject,
   onUpdateProject,
   onDeleteProject,
 }: ProjectsViewProps) {
   const [statusFilter, setStatusFilter] = useState<'All' | ProjectStatus>('All');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [localSearchQuery, setLocalSearchQuery] = useState('');
+  const searchQuery =
+    globalSearchQuery !== undefined ? globalSearchQuery : localSearchQuery;
+  const setSearchQuery = onGlobalSearchChange ?? setLocalSearchQuery;
+
   const [selectedId, setSelectedId] = useState<string | null>(
-    projects[0]?.id ?? null
+    focusedProjectId ?? projects[0]?.id ?? null
   );
   const [isCreating, setIsCreating] = useState(false);
   const [isEditingDoc, setIsEditingDoc] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (focusedProjectId) {
+      setSelectedId(focusedProjectId);
+      setStatusFilter('All');
+      setIsEditingDoc(false);
+      setConfirmDeleteId(null);
+    }
+  }, [focusedProjectId, focusedNonce]);
 
   const [newName, setNewName] = useState('');
   const [newPlatform, setNewPlatform] = useState<ProjectPlatform>(
@@ -50,16 +85,14 @@ export function ProjectsView({
   const [newBackupPath, setNewBackupPath] = useState('');
   const [newSummary, setNewSummary] = useState('');
   const [newDocs, setNewDocs] = useState('');
+  const [newDeadline, setNewDeadline] = useState('');
+  const [newProgress, setNewProgress] = useState(25);
+  const [milestoneTitle, setMilestoneTitle] = useState('');
+  const [milestoneDate, setMilestoneDate] = useState('');
 
   const filtered = projects.filter((proj) => {
     const matchesStatus = statusFilter === 'All' || proj.status === statusFilter;
-    const q = searchQuery.trim().toLowerCase();
-    const matchesSearch =
-      !q ||
-      proj.name.toLowerCase().includes(q) ||
-      proj.summary.toLowerCase().includes(q) ||
-      proj.localPath.toLowerCase().includes(q);
-    return matchesStatus && matchesSearch;
+    return matchesStatus && matchesProjectQuery(proj, searchQuery);
   });
 
   const activeProject =
@@ -68,6 +101,9 @@ export function ProjectsView({
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim() || !newSummary.trim()) return;
+    const targetDeadline =
+      newDeadline ||
+      new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
     const created = onAddProject({
       name: newName.trim(),
       status: newStatus,
@@ -79,6 +115,16 @@ export function ProjectsView({
       documentation:
         newDocs.trim() ||
         '## Overview\nDocument setup steps, backup paths, and rollback notes here.',
+      deadline: targetDeadline,
+      progress: newProgress,
+      milestones: [
+        {
+          id: `ms-${Date.now()}-1`,
+          title: 'Initial baseline & target deliverable',
+          targetDate: targetDeadline,
+          completed: newProgress >= 100,
+        },
+      ],
     });
     setSelectedId(created.id);
     setNewName('');
@@ -86,6 +132,8 @@ export function ProjectsView({
     setNewBackupPath('');
     setNewSummary('');
     setNewDocs('');
+    setNewDeadline('');
+    setNewProgress(25);
     setIsCreating(false);
     setIsEditingDoc(false);
   };
@@ -248,6 +296,34 @@ export function ProjectsView({
             </div>
           </div>
 
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-[#9FB0A6] mb-1.5">
+                Target Deadline
+              </label>
+              <input
+                type="date"
+                value={newDeadline}
+                onChange={(e) => setNewDeadline(e.target.value)}
+                className="w-full px-3.5 py-2.5 text-sm font-mono bg-[#0B0F0D] text-[#EEF4F0] border border-[#233029] rounded-lg focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#9FB0A6] mb-1.5 tabular-nums">
+                Initial Progress ({newProgress}%)
+              </label>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                value={newProgress}
+                onChange={(e) => setNewProgress(Number(e.target.value))}
+                className="w-full accent-emerald-500 mt-2 cursor-pointer"
+              />
+            </div>
+          </div>
+
           <div>
             <label className="block text-xs font-semibold text-[#9FB0A6] mb-1.5">
               One-Line Summary
@@ -322,8 +398,18 @@ export function ProjectsView({
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search projects or paths..."
             aria-label="Search software projects"
-            className="w-full pl-9 pr-3 py-2 text-sm bg-[#121815] text-[#EEF4F0] border border-[#233029] rounded-lg focus:outline-none focus:border-emerald-500"
+            className="w-full pl-9 pr-8 py-2 text-sm bg-[#121815] text-[#EEF4F0] border border-[#233029] rounded-lg focus:outline-none focus:border-emerald-500"
           />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label="Clear project search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6E8377] hover:text-[#EEF4F0] cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -368,15 +454,16 @@ export function ProjectsView({
                 >
                   <div className="flex items-center justify-between gap-2 text-xs text-[#9FB0A6]">
                     <span className={isSelected ? 'text-emerald-400' : ''}>
-                      {proj.status} · {proj.platform}
+                      <HighlightMatch text={proj.status} query={searchQuery} /> ·{' '}
+                      <HighlightMatch text={proj.platform} query={searchQuery} />
                     </span>
                     <span className="font-mono tabular-nums">{proj.updatedAt}</span>
                   </div>
                   <div className="text-sm font-bold text-[#EEF4F0] mt-1">
-                    {proj.name}
+                    <HighlightMatch text={proj.name} query={searchQuery} />
                   </div>
                   <p className="text-xs text-[#9FB0A6] mt-1 line-clamp-2">
-                    {proj.summary}
+                    <HighlightMatch text={proj.summary} query={searchQuery} />
                   </p>
                 </button>
               );
@@ -388,13 +475,20 @@ export function ProjectsView({
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b border-[#233029]">
                 <div>
                   <div className="text-xs text-[#9FB0A6]">
-                    {activeProject.platform} · {activeProject.mode} · Updated{' '}
+                    <HighlightMatch
+                      text={activeProject.platform}
+                      query={searchQuery}
+                    />{' '}
+                    · {activeProject.mode} · Updated{' '}
                     <span className="font-mono tabular-nums">
                       {activeProject.updatedAt}
                     </span>
                   </div>
                   <h2 className="text-xl font-bold text-[#EEF4F0] tracking-tight mt-1">
-                    {activeProject.name}
+                    <HighlightMatch
+                      text={activeProject.name}
+                      query={searchQuery}
+                    />
                   </h2>
                 </div>
 
@@ -441,14 +535,20 @@ export function ProjectsView({
                     <span>Local Folder</span>
                   </div>
                   <code className="font-mono text-emerald-200 break-all">
-                    {activeProject.localPath}
+                    <HighlightMatch
+                      text={activeProject.localPath}
+                      query={searchQuery}
+                    />
                   </code>
                 </div>
 
                 <div className="bg-[#0B0F0D] border border-[#233029] rounded-lg p-3">
                   <div className="text-[#9FB0A6] mb-1">Backup Location</div>
                   <code className="font-mono text-[#EEF4F0] break-all">
-                    {activeProject.backupPath}
+                    <HighlightMatch
+                      text={activeProject.backupPath}
+                      query={searchQuery}
+                    />
                   </code>
                 </div>
               </div>
@@ -521,14 +621,189 @@ export function ProjectsView({
               ) : (
                 <div className="space-y-4">
                   <p className="text-sm text-[#D1DCD5] leading-relaxed">
-                    {activeProject.summary}
+                    <HighlightMatch
+                      text={activeProject.summary}
+                      query={searchQuery}
+                    />
                   </p>
+
+                  <div className="bg-[#0B0F0D] border border-[#233029] rounded-xl p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-[#EEF4F0]">
+                        <CalendarClock
+                          className="w-3.5 h-3.5 text-emerald-400"
+                          aria-hidden="true"
+                        />
+                        <span>Deadline & Progress Milestones</span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-3 text-xs">
+                        <label className="inline-flex items-center gap-1.5 text-[#9FB0A6]">
+                          <span>Deadline:</span>
+                          <input
+                            type="date"
+                            value={activeProject.deadline || ''}
+                            onChange={(e) =>
+                              onUpdateProject(activeProject.id, {
+                                deadline: e.target.value,
+                              })
+                            }
+                            className="px-2 py-1 font-mono bg-[#121815] text-[#EEF4F0] border border-[#233029] rounded-md focus:outline-none focus:border-emerald-500"
+                          />
+                        </label>
+                        <label className="inline-flex items-center gap-1.5 text-[#9FB0A6] tabular-nums">
+                          <span>Progress:</span>
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            value={activeProject.progress ?? 0}
+                            onChange={(e) =>
+                              onUpdateProject(activeProject.id, {
+                                progress: Math.max(
+                                  0,
+                                  Math.min(100, Number(e.target.value) || 0)
+                                ),
+                              })
+                            }
+                            className="w-16 px-2 py-1 font-mono bg-[#121815] text-emerald-400 border border-[#233029] rounded-md focus:outline-none focus:border-emerald-500"
+                          />
+                          <span>%</span>
+                        </label>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      {(activeProject.milestones ?? []).map((ms) => (
+                        <div
+                          key={ms.id}
+                          className="flex items-center justify-between gap-2 text-xs py-1 border-b border-[#18201B] last:border-b-0"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextList = (
+                                activeProject.milestones ?? []
+                              ).map((item) =>
+                                item.id === ms.id
+                                  ? { ...item, completed: !item.completed }
+                                  : item
+                              );
+                              const doneCount = nextList.filter(
+                                (item) => item.completed
+                              ).length;
+                              onUpdateProject(activeProject.id, {
+                                milestones: nextList,
+                                progress:
+                                  nextList.length > 0
+                                    ? Math.round(
+                                        (doneCount / nextList.length) * 100
+                                      )
+                                    : activeProject.progress,
+                              });
+                            }}
+                            className="inline-flex items-center gap-2 text-left min-w-0 cursor-pointer"
+                          >
+                            {ms.completed ? (
+                              <CheckCircle2
+                                className="w-3.5 h-3.5 text-emerald-400 shrink-0"
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <Circle
+                                className="w-3.5 h-3.5 text-[#6E8377] shrink-0"
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span
+                              className={`truncate ${
+                                ms.completed
+                                  ? 'text-[#9FB0A6] line-through'
+                                  : 'text-[#EEF4F0]'
+                              }`}
+                            >
+                              {ms.title}
+                            </span>
+                          </button>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="font-mono text-[11px] text-[#9FB0A6] tabular-nums">
+                              {ms.targetDate}
+                            </span>
+                            <button
+                              type="button"
+                              aria-label={`Remove milestone ${ms.title}`}
+                              onClick={() => {
+                                const nextList = (
+                                  activeProject.milestones ?? []
+                                ).filter((item) => item.id !== ms.id);
+                                onUpdateProject(activeProject.id, {
+                                  milestones: nextList,
+                                });
+                              }}
+                              className="text-[#6E8377] hover:text-red-400 cursor-pointer"
+                            >
+                              <X className="w-3 h-3" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                      <input
+                        type="text"
+                        value={milestoneTitle}
+                        onChange={(e) => setMilestoneTitle(e.target.value)}
+                        placeholder="Add milestone title..."
+                        aria-label="New milestone title"
+                        className="flex-1 px-2.5 py-1.5 text-xs bg-[#121815] text-[#EEF4F0] border border-[#233029] rounded-md focus:outline-none focus:border-emerald-500"
+                      />
+                      <input
+                        type="date"
+                        value={milestoneDate}
+                        onChange={(e) => setMilestoneDate(e.target.value)}
+                        aria-label="New milestone target date"
+                        className="px-2.5 py-1.5 text-xs font-mono bg-[#121815] text-[#EEF4F0] border border-[#233029] rounded-md focus:outline-none focus:border-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!milestoneTitle.trim()) return;
+                          const newMs: ProjectMilestone = {
+                            id: `ms-${Date.now()}`,
+                            title: milestoneTitle.trim(),
+                            targetDate:
+                              milestoneDate ||
+                              activeProject.deadline ||
+                              new Date().toISOString().slice(0, 10),
+                            completed: false,
+                          };
+                          const nextList = [
+                            ...(activeProject.milestones ?? []),
+                            newMs,
+                          ];
+                          onUpdateProject(activeProject.id, {
+                            milestones: nextList,
+                          });
+                          setMilestoneTitle('');
+                          setMilestoneDate('');
+                        }}
+                        className="px-3 py-1.5 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-md whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        Add Milestone
+                      </button>
+                    </div>
+                  </div>
+
                   <div className="bg-[#0B0F0D] border border-[#233029] rounded-xl p-4">
                     <div className="text-xs font-semibold text-[#9FB0A6] mb-2">
                       Offline Documentation & Folder Guide
                     </div>
                     <pre className="text-xs font-mono text-[#D1DCD5] whitespace-pre-wrap leading-relaxed">
-                      {activeProject.documentation}
+                      <HighlightMatch
+                        text={activeProject.documentation}
+                        query={searchQuery}
+                      />
                     </pre>
                   </div>
                 </div>

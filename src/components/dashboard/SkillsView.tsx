@@ -1,13 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CalendarCheck, Plus, Search, Trash2, X } from 'lucide-react';
 import {
   SkillCategory,
   SkillStage,
   TechnicalSkill,
 } from '../../types/dashboard';
+import { HighlightMatch } from '../HighlightMatch';
+import { matchesSkillQuery } from './HeaderGlobalSearch';
 
 interface SkillsViewProps {
   skills: TechnicalSkill[];
+  globalSearchQuery?: string;
+  onGlobalSearchChange?: (query: string) => void;
+  focusedSkillId?: string | null;
+  focusedNonce?: number;
   onAddSkill: (skill: Omit<TechnicalSkill, 'id' | 'lastPracticed'>) => void;
   onUpdateSkill: (id: string, patch: Partial<TechnicalSkill>) => void;
   onDeleteSkill: (id: string) => void;
@@ -25,13 +31,32 @@ const STAGES: SkillStage[] = ['Learning', 'Practicing', 'Dependable'];
 
 export function SkillsView({
   skills,
+  globalSearchQuery,
+  onGlobalSearchChange,
+  focusedSkillId,
+  focusedNonce,
   onAddSkill,
   onUpdateSkill,
   onDeleteSkill,
 }: SkillsViewProps) {
   const [categoryFilter, setCategoryFilter] = useState<'All' | SkillCategory>('All');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [localSearchQuery, setLocalSearchQuery] = useState('');
+  const searchQuery =
+    globalSearchQuery !== undefined ? globalSearchQuery : localSearchQuery;
+  const setSearchQuery = onGlobalSearchChange ?? setLocalSearchQuery;
+
+  const [editingNotesId, setEditingNotesId] = useState<string | null>(null);
+  const [activeFocusedId, setActiveFocusedId] = useState<string | null>(
+    focusedSkillId ?? null
+  );
   const [isAdding, setIsAdding] = useState(false);
+
+  useEffect(() => {
+    if (focusedSkillId) {
+      setCategoryFilter('All');
+      setActiveFocusedId(focusedSkillId);
+    }
+  }, [focusedSkillId, focusedNonce]);
 
   const [name, setName] = useState('');
   const [category, setCategory] = useState<SkillCategory>('Windows & Hardware');
@@ -40,12 +65,7 @@ export function SkillsView({
 
   const filtered = skills.filter((item) => {
     const matchesCat = categoryFilter === 'All' || item.category === categoryFilter;
-    const q = searchQuery.trim().toLowerCase();
-    const matchesSearch =
-      !q ||
-      item.name.toLowerCase().includes(q) ||
-      item.notes.toLowerCase().includes(q);
-    return matchesCat && matchesSearch;
+    return matchesCat && matchesSkillQuery(item, searchQuery);
   });
 
   const handleAdd = (e: React.FormEvent) => {
@@ -215,8 +235,18 @@ export function SkillsView({
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search skills..."
             aria-label="Search technical skills"
-            className="w-full pl-9 pr-3 py-2 text-sm bg-[#121815] text-[#EEF4F0] border border-[#233029] rounded-lg focus:outline-none focus:border-emerald-500"
+            className="w-full pl-9 pr-8 py-2 text-sm bg-[#121815] text-[#EEF4F0] border border-[#233029] rounded-lg focus:outline-none focus:border-emerald-500"
           />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label="Clear skill search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6E8377] hover:text-[#EEF4F0] cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -250,25 +280,57 @@ export function SkillsView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#233029] text-sm">
-                {filtered.map((skill) => (
-                  <tr key={skill.id} className="hover:bg-[#161E19]">
-                    <td className="py-3.5 px-4 min-w-[260px]">
-                      <div className="font-semibold text-[#EEF4F0]">
-                        {skill.name}
-                      </div>
-                      <input
-                        type="text"
-                        value={skill.notes}
-                        aria-label={`Notes for ${skill.name}`}
-                        onChange={(e) =>
-                          onUpdateSkill(skill.id, { notes: e.target.value })
-                        }
-                        className="w-full mt-1 text-xs text-[#9FB0A6] bg-transparent border-b border-transparent hover:border-[#233029] focus:border-emerald-500 focus:outline-none py-0.5"
-                      />
-                    </td>
-                    <td className="py-3.5 px-4 text-xs text-[#9FB0A6] whitespace-nowrap">
-                      {skill.category}
-                    </td>
+                {filtered.map((skill) => {
+                  const isFocused = activeFocusedId === skill.id;
+                  const isEditingNote = editingNotesId === skill.id;
+                  return (
+                    <tr
+                      key={skill.id}
+                      onClick={() => setActiveFocusedId(skill.id)}
+                      className={`transition-colors ${
+                        isFocused
+                          ? 'bg-emerald-950/30 ring-1 ring-inset ring-emerald-500/35'
+                          : 'hover:bg-[#161E19]'
+                      }`}
+                    >
+                      <td className="py-3.5 px-4 min-w-[260px]">
+                        <div className="font-semibold text-[#EEF4F0]">
+                          <HighlightMatch text={skill.name} query={searchQuery} />
+                        </div>
+                        {isEditingNote ? (
+                          <input
+                            type="text"
+                            autoFocus
+                            value={skill.notes}
+                            aria-label={`Notes for ${skill.name}`}
+                            onBlur={() => setEditingNotesId(null)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === 'Escape') {
+                                setEditingNotesId(null);
+                              }
+                            }}
+                            onChange={(e) =>
+                              onUpdateSkill(skill.id, { notes: e.target.value })
+                            }
+                            className="w-full mt-1 text-xs text-[#EEF4F0] bg-[#0B0F0D] border-b border-emerald-500 focus:outline-none py-0.5 px-1 rounded-xs"
+                          />
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setEditingNotesId(skill.id)}
+                            title="Click to edit notes"
+                            className="w-full text-left mt-1 text-xs text-[#9FB0A6] hover:text-[#D1DCD5] border-b border-transparent hover:border-[#233029] py-0.5 cursor-text"
+                          >
+                            <HighlightMatch
+                              text={skill.notes || 'Click to add skill notes...'}
+                              query={searchQuery}
+                            />
+                          </button>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-4 text-xs text-[#9FB0A6] whitespace-nowrap">
+                        <HighlightMatch text={skill.category} query={searchQuery} />
+                      </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <select
                         aria-label={`Stage for ${skill.name}`}
@@ -317,8 +379,9 @@ export function SkillsView({
                         </button>
                       </div>
                     </td>
-                  </tr>
-                ))}
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
